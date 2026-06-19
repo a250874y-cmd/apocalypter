@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>終末盤戲（アポカリプター）- 難易度神域版</title>
+    <style>
+        :root {
+            --bg-color: #1a1a24;
+            --panel-bg: #252538;
+            --board-border: #444466;
+            --cell-light: #e6e6fa;
+            --cell-dark: #778899;
+            --white-piece: #ffffff;
+            --white-piece-border: #888888;
+            --black-piece: #111116;
+            --black-piece-border: #ffffff;
+            --highlight-move: rgba(46, 204, 113, 0.6);
+            --highlight-capture: rgba(231, 76, 60, 0.7);
+            --highlight-selected: rgba(241, 196, 15, 0.5);
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: #ffffff;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-size: 28px;
+            letter-spacing: 4px;
+            text-align: center;
+            text-shadow: 0 0 10px rgba(255,255,255,0.3);
+            background: linear-gradient(45deg, #fff, #aaa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            margin: -5px 0 20px 0;
+            font-size: 14px;
+            color: #8888aa;
+            letter-spacing: 2px;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .board-wrapper {
+            position: relative;
+            background-color: var(--panel-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(17, 35px);
+            grid-template-rows: repeat(17, 35px);
+            border: 3px solid var(--board-border);
+            background-color: var(--board-border);
+            gap: 1px;
+            user-select: none;
+        }
+
+        .cell {
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            box-sizing: border-box;
+            transition: background-color 0.15s;
+        }
+
+        .cell.light { background-color: var(--cell-light); }
+        .cell.dark { background-color: var(--cell-dark); }
+        
+        .cell.collapsed {
+            background-color: #0f0f15 !important;
+            cursor: not-allowed;
+        }
+        .cell.collapsed * {
+            display: none !important;
+        }
+
+        .cell.selected { box-shadow: inset 0 0 0 3px var(--highlight-selected); }
+        .cell.movable::before {
+            content: '';
+            width: 12px;
+            height: 12px;
+            background-color: var(--highlight-move);
+            border-radius: 50%;
+            position: absolute;
+            z-index: 2;
+        }
+        .cell.capturable { box-shadow: inset 0 0 0 3px var(--highlight-capture); }
+
+        .piece {
+            width: 29px;
+            height: 29px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: bold;
+            position: relative;
+            z-index: 3;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+        }
+
+        .piece.white {
+            background: radial-gradient(circle at 30% 30%, #ffffff 0%, #e0e0e0 70%, #aaaaaa 100%);
+            color: #111116;
+            border: 1px solid var(--white-piece-border);
+        }
+        .piece.black {
+            background: radial-gradient(circle at 30% 30%, #44444c 0%, #15151c 70%, #000000 100%);
+            color: #ffffff;
+            border: 1px solid var(--black-piece-border);
+        }
+
+        .piece.rank-狂 { border: 1.5px solid #ffaa00; box-shadow: 0 0 6px #ffaa00; }
+        .piece.rank-凶 { border: 1.5px solid #ff3300; box-shadow: 0 0 10px #ff3300; }
+        .piece.rank-終 { border: 2px solid #cc00ff; box-shadow: 0 0 14px #cc00ff; font-size: 11px;}
+
+        .side-panel {
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .panel-box {
+            background-color: var(--panel-bg);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            border-left: 4px solid #444466;
+        }
+
+        .panel-box.turn-white { border-left-color: #ffffff; }
+        .panel-box.turn-black { border-left-color: #111116; }
+
+        .status-title {
+            font-size: 12px;
+            color: #8888aa;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            letter-spacing: 1px;
+        }
+
+        .status-value {
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .mode-select {
+            margin-top: 5px;
+            background: #1a1a24;
+            color: white;
+            border: 1px solid #444;
+            padding: 5px;
+            border-radius: 4px;
+            font-size: 13px;
+            width: 100%;
+            cursor: pointer;
+        }
+
+        /* ランク別の文字色 */
+        .rank-copper { color: #cd7f32; font-weight: bold; }
+        .rank-silver { color: #c0c0c0; font-weight: bold; }
+        .rank-gold { color: #ffd700; font-weight: bold; text-shadow: 0 0 5px rgba(255,215,0,0.5); }
+        .rank-rainbow { background: linear-gradient(to right, #ff4e50, #f9d423, #00cdac); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: bold; }
+        .rank-admin { color: #ff00ff; font-weight: bold; text-shadow: 0 0 8px #ff00ff; letter-spacing: 1px; }
+
+        .soul-score-container {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+        }
+        .soul-box {
+            flex: 1;
+            text-align: center;
+            padding: 5px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+            margin: 0 3px;
+        }
+        .soul-box.white { border-bottom: 3px solid #fff; }
+        .soul-box.black { border-bottom: 3px solid #333; }
+        .soul-num { font-size: 22px; font-weight: bold; color: #e74c3c; }
+
+        .alert-box {
+            background: linear-gradient(135deg, #2c3e50, #2980b9);
+            border: 1px solid #3498db;
+            display: none;
+        }
+        .alert-box.active { display: block; }
+
+        .log-box {
+            height: 180px;
+            overflow-y: auto;
+            font-size: 12px;
+            font-family: monospace;
+            background-color: rgba(0,0,0,0.3);
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #333;
+        }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid #222; padding-bottom: 2px;}
+        .log-w { color: #f1f1f1; }
+        .log-b { color: #aaaafc; }
+        .log-sys { color: #f1c40f; font-weight: bold; }
+
+        .btn {
+            background-color: #34495e;
+            color: white;
+            border: none;
+            padding: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+        }
+        .btn:hover { background-color: #415b76; }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.4s;
+        }
+        .overlay.active { opacity: 1; pointer-events: auto; }
+        .modal {
+            background-color: #2c2c3e;
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+            border: 2px solid #e74c3c;
+            max-width: 400px; width: 100%;
+        }
+        .modal h2 { font-size: 32px; margin-top: 0; color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+    <h1>終末盤戲</h1>
+    <div class="subtitle">ー APOCALYPTER ー</div>
+
+    <div class="game-container">
+        <div class="board-wrapper">
+            <div class="board" id="board"></div>
+        </div>
+
+        <div class="side-panel">
+            <!-- モード＆手番 -->
+            <div class="panel-box" id="turn-panel">
+                <div class="status-title">Game Mode & Turn</div>
+                <div class="status-value" id="turn-display">先手 (白) の手番</div>
+                <select id="game-mode" class="mode-select" onchange="onChangeSettings()">
+                    <option value="vsCPU">VS CPU (AI対戦)</option>
+                    <option value="local2P">ローカル 2P対戦 (交互操作)</option>
+                </select>
+            </div>
+
+            <!-- CPU難易度設定 -->
+            <div class="panel-box" id="difficulty-panel">
+                <div class="status-title">AI Difficulty (CPUの難易度)</div>
+                <select id="cpu-level" class="mode-select" onchange="onChangeSettings()">
+                    <option value="copper">銅 【簡単】(初心者対応ランダム気味)</option>
+                    <option value="silver" selected>銀 【普通】(駒捕獲を最優先)</option>
+                    <option value="gold">金 【難問】(プロ棋士級・1手先読み)</option>
+                    <option value="rainbow">虹 【激むず】(上位プロ級・2手先読み)</option>
+                    <option value="admin">運営者 【神域】(絶対有利・数手先完全予測)</option>
+                </select>
+            </div>
+
+            <!-- プレイヤー陣営選択（CPU戦用） -->
+            <div class="panel-box" id="side-select-panel">
+                <div class="status-title">Your Side (あなたの陣営)</div>
+                <select id="player-side" class="mode-select" onchange="onChangeSettings()">
+                    <option value="w">先手：白 (手前側・0点スタート)</option>
+                    <option value="b">後手：黒 (奥側・ハンデ+2点スタート)</option>
+                </select>
+            </div>
+
+            <!-- 魂ポイント -->
+            <div class="panel-box">
+                <div class="status-title">Soul Points (救世主まで20点)</div>
+                <div class="soul-score-container">
+                    <div class="soul-box white">
+                        <div style="font-size:11px;">先手(白)</div>
+                        <div class="soul-num" id="soul-w">0</div>
+                    </div>
+                    <div class="soul-box black">
+                        <div style="font-size:11px;">後手(黒)</div>
+                        <div class="soul-num" id="soul-b">2</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 救世主アラート -->
+            <div class="panel-box alert-box" id="savior-alert">
+                <div class="status-title" style="color:#fff;">⚠️ SAVIOR SYSTEM ACTIVATED</div>
+                <div id="savior-desc" style="font-size:13px; font-weight:bold; color:#fff;"></div>
+            </div>
+
+            <!-- 進化状態 -->
+            <div class="panel-box">
+                <div class="status-title">信徒進化フェーズ</div>
+                <div id="faith-phase" style="font-size:15px; font-weight:bold; color:#f1c40f;">段階 0: 【信徒】</div>
+                <div style="font-size:11px; color:#aaa; margin-top:4px;" id="faith-desc"></div>
+            </div>
+
+            <!-- ログ -->
+            <div class="panel-box">
+                <div class="status-title">Battle Log</div>
+                <div class="log-box" id="log-container"></div>
+            </div>
+
+            <button class="btn" onclick="initGame()">対局をリセット</button>
+        </div>
+    </div>
+
+    <div class="overlay" id="end-overlay">
+        <div class="modal">
+            <h2 id="win-title">決着</h2>
+            <p id="win-reason"></p>
+            <button class="btn" style="background-color:#e74c3c;" onclick="closeModal()">もう一度遊ぶ</button>
+        </div>
+    </div>
+
+    <script>
+        const BOARD_SIZE = 17;
+        let boardState = []; 
+        let currentTurn = 'w'; 
+        let selectedSquare = null;
+        let validMoves = []; 
+        let gameMode = 'vsCPU'; 
+        let playerSide = 'w';
+        let isCpuThinking = false;
+
+        let soulPoints = { w: 0, b: 2 }; 
+        let saviorState = { active: false, side: null, remTurns: 0 };
+        let saviorTriggerCount = 0; 
+        let deadZealotsCount = 0; 
+        let layerCollapsed = 0; 
+
+        const PIECE_NAMES = {
+            '魔': '魔王', '天': '天使', '堕': '堕天使', '審': '審問官',
+            '龍': '龍王', '星': '星喰い', '死': '死神', '騎': '騎士',
+            '信': '信徒', '狂': '狂信者', '凶': '凶獣', '終': '終末の獣'
+        };
+
+        const SOUL_VALUES = {
+            '天': 3, '堕': 3, '龍': 4, '星': 4, '死': 3, '審': 2, '騎': 2,
+            '信': 1, '狂': 2, '凶': 2, '終': 2, '魔': 99
+        };
+
+        function getInitialSetup() {
+            let arr = Array(BOARD_SIZE).fill(null).map(() => Array(BOARD_SIZE).fill(null));
+            arr[16][6] = { type: '天', side: 'w' }; arr[16][7] = { type: '堕', side: 'w' };
+            arr[16][8] = { type: '魔', side: 'w' }; arr[16][9] = { type: '龍', side: 'w' };
+            arr[16][10] = { type: '天', side: 'w' };
+            arr[15][2] = { type: '騎', side: 'w' }; arr[15][4] = { type: '審', side: 'w' };
+            arr[15][6] = { type: '死', side: 'w' }; arr[15][10] = { type: '死', side: 'w' };
+            arr[15][12] = { type: '審', side: 'w' }; arr[15][14] = { type: '騎', side: 'w' };
+            for(let c=0; c<17; c++) { if(c !== 4 && c !== 12) arr[14][c] = { type: '信', side: 'w' }; }
+            arr[14][3] = { type: '星', side: 'w' }; arr[14][13] = { type: '星', side: 'w' };
+            arr[13][4] = { type: '信', side: 'w' }; arr[13][12] = { type: '信', side: 'w' };
+
+            for(let r=0; r<4; r++) {
+                for(let c=0; c<17; c++) {
+                    let wr = 16 - r; let wc = 16 - c;
+                    if(arr[wr][wc]) arr[r][c] = { type: arr[wr][wc].type, side: 'b' };
+                }
+            }
+            return arr;
+        }
+
+        function initGame() {
+            boardState = getInitialSetup();
+            currentTurn = 'w';
+            selectedSquare = null;
+            validMoves = [];
+            soulPoints = { w: 0, b: 2 };
+            saviorState = { active: false, side: null, remTurns: 0 };
+            saviorTriggerCount = 0;
+            deadZealotsCount = 0;
+            layerCollapsed = 0;
+            isCpuThinking = false;
+
+            document.getElementById('log-container').innerHTML = "";
+            addLog("対局が開始されました。《終末盤戲》へようこそ。", "sys");
+            
+            gameMode = document.getElementById('game-mode').value;
+            playerSide = document.getElementById('player-side').value;
+
+            let sidePanel = document.getElementById('side-select-panel');
+            let diffPanel = document.getElementById('difficulty-panel');
+            if(gameMode === 'vsCPU') {
+                sidePanel.style.display = "block";
+                diffPanel.style.display = "block";
+            } else {
+                sidePanel.style.display = "none";
+                diffPanel.style.display = "none";
+            }
+
+            updateUI();
+            renderBoard();
+
+            if(gameMode === 'vsCPU' && playerSide === 'b' && currentTurn === 'w') {
+                isCpuThinking = true;
+                setTimeout(runCPU, 600);
+            }
+        }
+
+        function onChangeSettings() {
+            initGame();
+        }
+
+        function updateUI() {
+            let turnStr = currentTurn === 'w' ? "先手 (白) の手番" : "後手 (黒) の手番";
+            if(gameMode === 'vsCPU' && currentTurn !== playerSide) {
+                let diff = document.getElementById('cpu-level').value;
+                let rankSpan = `<span class="rank-${diff}">${document.getElementById('cpu-level').selectedOptions[0].text.split(' ')[0]}</span>`;
+                turnStr = `CPU [${rankSpan}] 思考中...`;
+            }
+            document.getElementById('turn-display').innerHTML = turnStr;
+            
+            document.getElementById('turn-panel').className = "panel-box turn-" + (currentTurn === 'w' ? "white" : "black");
+            document.getElementById('soul-w').textContent = soulPoints.w;
+            document.getElementById('soul-b').textContent = soulPoints.b;
+
+            let alertBox = document.getElementById('savior-alert');
+            if(saviorState.active) {
+                alertBox.classList.add('active');
+                document.getElementById('savior-desc').innerHTML = `${saviorState.side === 'w' ? '先手(白)' : '後手(黒)'}バフ中！（残り ${saviorState.remTurns} ターン）`;
+            } else {
+                alertBox.classList.remove('active');
+            }
+
+            let phaseText = "段階 0: 【信徒】", descText = "移動: 前方2 / 捕獲: 斜め前方1";
+            if(saviorTriggerCount === 1) { phaseText = "段階 1: 【狂信者】"; descText = "移動: 前方2 / 捕獲: 正面1 & 斜め前方1"; }
+            else if(saviorTriggerCount === 2) { phaseText = "段階 2: 【凶獣】"; descText = "移動: 前2後1左右1 / 捕獲: 移動先全域 & 斜め1"; }
+            else if(saviorTriggerCount >= 3) { phaseText = "段階 3: 【終末の獣】"; descText = "移動: 前後左右2 / 捕獲: 移動先全域 & 斜め1"; }
+            document.getElementById('faith-phase').textContent = phaseText;
+            document.getElementById('faith-desc').textContent = descText;
+        }
+
+        function addLog(msg, side) {
+            let container = document.getElementById('log-container');
+            let cls = side === 'w' ? "log-w" : (side === 'b' ? "log-b" : "log-sys");
+            container.innerHTML += `<div class="log-entry ${cls}">${msg}</div>`;
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function renderBoard() {
+            let boardDiv = document.getElementById('board');
+            boardDiv.innerHTML = '';
+
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    let cellDiv = document.createElement('div');
+                    cellDiv.className = `cell ${(r + c) % 2 === 1 ? 'dark' : 'light'}`;
+
+                    if (isCollapsedZone(r, c)) {
+                        cellDiv.classList.add('collapsed');
+                        boardDiv.appendChild(cellDiv);
+                        continue;
+                    }
+
+                    if(selectedSquare && selectedSquare.r === r && selectedSquare.c === c) cellDiv.classList.add('selected');
+                    
+                    let targetMove = validMoves.find(m => m.r === r && m.c === c);
+                    if(targetMove) {
+                        if(targetMove.isCaptureOnly || (boardState[r][c] && boardState[r][c].side !== currentTurn)) {
+                            cellDiv.classList.add('capturable');
+                        } else {
+                            cellDiv.classList.add('movable');
+                        }
+                    }
+
+                    let piece = boardState[r][c];
+                    if(piece) {
+                        let pieceDiv = document.createElement('div');
+                        pieceDiv.className = `piece ${piece.side === 'w' ? 'white' : 'black'} rank-${piece.type}`;
+                        pieceDiv.textContent = piece.type;
+                        cellDiv.appendChild(pieceDiv);
+                    }
+
+                    cellDiv.onclick = () => {
+                        if(gameMode === 'vsCPU' && currentTurn !== playerSide) return;
+                        if(isCpuThinking) return;
+                        handleSquareClick(r, c);
+                    };
+                    boardDiv.appendChild(cellDiv);
+                }
+            }
+        }
+
+        function isCollapsedZone(r, c) {
+            return layerCollapsed > 0 && (r < layerCollapsed || r >= BOARD_SIZE - layerCollapsed || c < layerCollapsed || c >= BOARD_SIZE - layerCollapsed);
+        }
+
+        function handleSquareClick(r, c) {
+            if (isCollapsedZone(r, c)) return;
+            let piece = boardState[r][c];
+            let clickedMove = validMoves.find(m => m.r === r && m.c === c);
+
+            if(clickedMove) {
+                executeMove(selectedSquare.r, selectedSquare.selectedC || selectedSquare.c, r, c);
+                selectedSquare = null;
+                validMoves = [];
+            } else {
+                if(piece && piece.side === currentTurn) {
+                    selectedSquare = { r, c };
+                    validMoves = generateValidMoves(r, c);
+                } else {
+                    selectedSquare = null;
+                    validMoves = [];
+                }
+            }
+            renderBoard();
+        }
+
+        function executeMove(fromR, fromC, toR, toC) {
+            let piece = boardState[fromR][fromC];
+            if(!piece) return;
+            let targetPiece = boardState[toR][toC];
+            let sideName = currentTurn === 'w' ? '先手' : '後手';
+            let logMsg = `${sideName}[${PIECE_NAMES[piece.type]}](${fromC},${fromR})➔(${toC},${toR})`;
+
+            if(targetPiece) {
+                logMsg += ` 💥[${PIECE_NAMES[targetPiece.type]}]を捕獲`;
+                if(targetPiece.type !== '魔') {
+                    soulPoints[currentTurn] += (SOUL_VALUES[targetPiece.type] || 1);
+                    if(['狂','凶','終'].includes(targetPiece.type)) deadZealotsCount++;
+                } else {
+                    boardState[toR][toC] = piece;
+                    boardState[fromR][fromC] = null;
+                    renderBoard();
+                    showWinner(currentTurn, "魔王を討ち取りました！");
+                    return;
+                }
+            }
+
+            if(['信','狂','凶','終'].includes(piece.type)) piece.type = getCurrentFaithType();
+
+            boardState[toR][toC] = piece;
+            boardState[fromR][fromC] = null;
+            addLog(logMsg, currentTurn);
+
+            endTurnProcess();
+        }
+
+        function endTurnProcess() {
+            if(soulPoints[currentTurn] >= 20) {
+                soulPoints[currentTurn] -= 20;
+                saviorTriggerCount++;
+                saviorState = { active: true, side: currentTurn, remTurns: 3 };
+                addLog(`【システム】魂が20点到達！救世主降臨。`, 'sys');
+                updateAllFaithPieces();
+            }
+
+            if(saviorState.active && saviorState.side === currentTurn) {
+                saviorState.remTurns--;
+                if(saviorState.remTurns === 0) {
+                    saviorState.active = false;
+                    saviorState.side = null;
+                    addLog(`【システム】救世主バフ終了。次手番の終了時に縮退が発生します。`, 'sys');
+                    saviorState.triggerCollapseNext = true;
+                }
+            }
+
+            currentTurn = currentTurn === 'w' ? 'b' : 'w';
+
+            if(saviorState.triggerCollapseNext) {
+                delete saviorState.triggerCollapseNext;
+                triggerBoardCollapse();
+            } else if(saviorTriggerCount > 0 && deadZealotsCount >= 2) {
+                deadZealotsCount -= 2;
+                triggerBoardCollapse();
+            }
+
+            updateUI();
+            renderBoard();
+
+            if(gameMode === 'vsCPU' && currentTurn !== playerSide) {
+                isCpuThinking = true;
+                setTimeout(runCPU, 500);
+            }
+        }
+
+        // 全合法手を集める内部関数
+        function getAllLegalMoves(side) {
+            let moves = [];
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    if(boardState[r][c] && boardState[r][c].side === side) {
+                        // 一時的にcurrentTurnを偽装して合法手を生成
+                        let oldTurn = currentTurn;
+                        currentTurn = side;
+                        let mList = generateValidMoves(r, c);
+                        currentTurn = oldTurn;
+
+                        for(let m of mList) {
+                            let target = boardState[m.r][m.c];
+                            let value = 0;
+                            if(target && target.side !== side) {
+                                value = SOUL_VALUES[target.type] || 1;
+                            }
+                            moves.push({ fromR: r, fromC: c, toR: m.r, toC: m.c, captureValue: value });
+                        }
+                    }
+                }
+            }
+            return moves;
+        }
+
+        // 🧠 CPU（AI）の難易度別コアアルゴリズム
+        function runCPU() {
+            let cpuSide = currentTurn;
+            let allMoves = getAllLegalMoves(cpuSide);
+
+            if(allMoves.length === 0) {
+                isCpuThinking = false;
+                showWinner(playerSide, `CPUに動かせる駒がありません。あなたの勝ちです！`);
+                return;
+            }
+
+            let level = document.getElementById('cpu-level').value;
+            let choice = null;
+
+            if(level === 'copper') {
+                // 🥉 銅：70%で完全ランダム、30%で取れる手を選ぶ
+                if(Math.random() > 0.3) {
+                    choice = allMoves[Math.floor(Math.random() * allMoves.length)];
+                } else {
+                    let sorted = allMoves.sort((a,b) => b.captureValue - a.captureValue);
+                    choice = sorted[0];
+                }
+            } 
+            else if(level === 'silver') {
+                // 🥈 銀：貪欲（取れる最大価値の手。なければランダム）
+                let maxVal = Math.max(...allMoves.map(m => m.captureValue));
+                let candidates = allMoves.filter(m => m.captureValue === maxVal);
+                choice = candidates[Math.floor(Math.random() * candidates.length)];
+            } 
+            else {
+                // 🥇 金(1手先), 🌈 虹(2手先), 👑 運営者(3手先) ➔ 評価関数付きミニマックス探索
+                let depth = 1;
+                if(level === 'rainbow') depth = 2;
+                if(level === 'admin') depth = 3;
+
+                let bestScore = -Infinity;
+                let bestChoices = [];
+
+                for(let m of allMoves) {
+                    // 仮想盤面でシミュレーション
+                    let originalSource = boardState[m.fromR][m.fromC];
+                    let originalTarget = boardState[m.toR][m.toC];
+                    
+                    boardState[m.toR][m.toC] = originalSource;
+                    boardState[m.fromR][m.fromC] = null;
+
+                    // ミニマックス評価
+                    let enemySide = cpuSide === 'w' ? 'b' : 'w';
+                    let score = -minimax(depth - 1, enemySide, cpuSide, -Infinity, Infinity);
+
+                    // 元に戻す
+                    boardState[m.fromR][m.fromC] = originalSource;
+                    boardState[m.toR][m.toC] = originalTarget;
+
+                    if(score > bestScore) {
+                        bestScore = score;
+                        bestChoices = [m];
+                    } else if(score === bestScore) {
+                        bestChoices.push(m);
+                    }
+                }
+                choice = bestChoices[Math.floor(Math.random() * bestChoices.length)];
+            }
+
+            isCpuThinking = false;
+            executeMove(choice.fromR, choice.fromC, choice.toR, choice.toC);
+        }
+
+        // ミニマックス探索（アルファベータ枝刈り込み）
+        function minimax(depth, side, cpuSide, alpha, beta) {
+            // 魔王が死んでいるかチェック
+            let whiteKingAlive = false, blackKingAlive = false;
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    if(boardState[r][c] && boardState[r][c].type === '魔') {
+                        if(boardState[r][c].side === 'w') whiteKingAlive = true;
+                        if(boardState[r][c].side === 'b') blackKingAlive = true;
+                    }
+                }
+            }
+            if(cpuSide === 'b' && !blackKingAlive) return -99999;
+            if(cpuSide === 'w' && !whiteKingAlive) return -99999;
+            if(cpuSide === 'b' && !whiteKingAlive) return 99999;
+            if(cpuSide === 'w' && !blackKingAlive) return 99999;
+
+            if(depth === 0) {
+                return evaluateBoard(cpuSide);
+            }
+
+            let moves = getAllLegalMoves(side);
+            if(moves.length === 0) return -10000; // 動けない（詰み）
+
+            let enemySide = side === 'w' ? 'b' : 'w';
+
+            if(side === cpuSide) {
+                let maxEval = -Infinity;
+                for(let m of moves) {
+                    let src = boardState[m.fromR][m.fromC], tgt = boardState[m.toR][m.toC];
+                    boardState[m.toR][m.toC] = src; boardState[m.fromR][m.fromC] = null;
+                    let evaluation = minimax(depth - 1, enemySide, cpuSide, alpha, beta);
+                    boardState[m.fromR][m.fromC] = src; boardState[m.toR][m.toC] = tgt;
+                    maxEval = Math.max(maxEval, evaluation);
+                    alpha = Math.max(alpha, evaluation);
+                    if(beta <= alpha) break;
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for(let m of moves) {
+                    let src = boardState[m.fromR][m.fromC], tgt = boardState[m.toR][m.toC];
+                    boardState[m.toR][m.toC] = src; boardState[m.fromR][m.fromC] = null;
+                    let evaluation = minimax(depth - 1, enemySide, cpuSide, alpha, beta);
+                    boardState[m.fromR][m.fromC] = src; boardState[m.toR][m.toC] = tgt;
+                    minEval = Math.min(minEval, evaluation);
+                    beta = Math.min(beta, evaluation);
+                    if(beta <= alpha) break;
+                }
+                return minEval;
+            }
+        }
+
+        // 👑 運営者（神域）も愛用する盤面状況評価関数
+        function evaluateBoard(cpuSide) {
+            let score = 0;
+            let center = Math.floor(BOARD_SIZE / 2);
+
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    let p = boardState[r][c];
+                    if(p) {
+                        let val = SOUL_VALUES[p.type] * 10;
+                        // 盤面中央に近いほど少しだけ高評価（陣地制御力）
+                        let centerBonus = (center - Math.abs(center - r)) + (center - Math.abs(center - c));
+                        
+                        if(p.side === cpuSide) {
+                            score += val + centerBonus * 0.2;
+                        } else {
+                            score -= (val + centerBonus * 0.2);
+                        }
+                    }
+                }
+            }
+            return score;
+        }
+
+        function triggerBoardCollapse() {
+            layerCollapsed++;
+            addLog(`【警告】次元縮退！盤面外周が消滅。`, 'sys');
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    if(isCollapsedZone(r, c) && boardState[r][c] !== null) {
+                        let p = boardState[r][c];
+                        addLog(`縮退により[${PIECE_NAMES[p.type]}]が消滅。`, 'sys');
+                        if(p.type === '魔') {
+                            let winner = p.side === 'w' ? 'b' : 'w';
+                            showWinner(winner, "魔王が空間の縮退に巻き込まれ消滅しました。");
+                        }
+                        boardState[r][c] = null;
+                    }
+                }
+            }
+        }
+
+        function getCurrentFaithType() {
+            if(saviorTriggerCount === 0) return '信'; if(saviorTriggerCount === 1) return '狂';
+            if(saviorTriggerCount === 2) return '凶'; return '終';
+        }
+
+        function updateAllFaithPieces() {
+            let nextType = getCurrentFaithType();
+            for(let r=0; r<BOARD_SIZE; r++) {
+                for(let c=0; c<BOARD_SIZE; c++) {
+                    if(boardState[r][c] && ['信','狂','凶','終'].includes(boardState[r][c].type)) boardState[r][c].type = nextType;
+                }
+            }
+        }
+
+        function generateValidMoves(r, c) {
+            let piece = boardState[r][c]; if(!piece) return [];
+            let moves = [];
+            let isBuffed = saviorState.active && saviorState.side === piece.side;
+            let d8 = [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]], dDiag = [[-1,-1],[-1,1],[1,-1],[1,1]], dCross = [[-1,0],[1,0],[0,-1],[0,1]];
+
+            switch(piece.type) {
+                case '魔':
+                    for(let d of d8) {
+                        let nr = r + d[0], nc = c + d[1];
+                        if(isValidCoord(nr, nc) && !isFriend(nr, nc)) moves.push({r: nr, c: nc});
+                    }
+                    break;
+                case '天':
+                    for(let d of dDiag) {
+                        let step = 1;
+                        while(true) {
+                            let nr = r + d[0]*step, nc = c + d[1]*step;
+                            if(!isValidCoord(nr, nc) || isCollapsedZone(nr, nc) || isFriend(nr, nc)) break;
+                            moves.push({r: nr, c: nc});
+                            if(isEnemy(nr, nc)) break;
+                            step++;
+                        }
+                    }
+                    break;
+                case '堕':
+                    let maxDalt = isBuffed ? 6 : 4;
+                    for(let d of d8) {
+                        for(let step=1; step<=maxDalt; step++) {
+                            let nr = r + d[0]*step, nc = c + d[1]*step;
+                            if(!isValidCoord(nr, nc) || isCollapsedZone(nr, nc) || isFriend(nr, nc)) break;
+                            moves.push({r: nr, c: nc});
+                            if(isEnemy(nr, nc)) break;
+                        }
+                    }
+                    break;
+                case '審':
+                    let maxInq = isBuffed ? 9 : 6;
+                    for(let d of dCross) {
+                        for(let step=1; step<=maxInq; step++) {
+                            let nr = r + d[0]*step, nc = c + d[1]*step;
+                            if(!isValidCoord(nr, nc) || isCollapsedZone(nr, nc) || isFriend(nr, nc)) break;
+                            moves.push({r: nr, c: nc});
+                            if(isEnemy(nr, nc)) break;
+                        }
+                    }
+                    break;
+                case '死':
+                    let maxDeath = isBuffed ? 3 : 2;
+                    for(let d of dDiag) {
+                        for(let step=1; step<=maxDeath; step++) {
+                            let nr = r + d[0]*step, nc = c + d[1]*step;
+                            if(!isValidCoord(nr, nc) || isCollapsedZone(nr, nc) || isFriend(nr, nc)) continue;
+                            moves.push({r: nr, c: nc});
+                        }
+                    }
+                    break;
+                case '騎':
+                    let kOffsets = isBuffed ? [[-3,-1],[-3,1],[3,-1],[3,1],[-1,-3],[1,-3],[-1,3],[1,3]] : [[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]];
+                    for(let o of kOffsets) {
+                        let nr = r + o[0], nc = c + o[1];
+                        if(isValidCoord(nr, nc) && !isFriend(nr, nc)) moves.push({r: nr, c: nc});
+                    }
+                    break;
+                case '龍':
+                    let maxDragon = isBuffed ? 6 : 4;
+                    for(let d of [[-1,0],[1,0]]) {
+                        for(let step=1; step<=maxDragon; step++) {
+                            let cr = r + d[0]*step;
+                            if(!isValidCoord(cr, c) || isCollapsedZone(cr, c)) break;
+                            for(let sc = c-1; sc <= c+1; sc++) {
+                                if(isValidCoord(cr, sc) && !isFriend(cr, sc)) moves.push({r: cr, c: sc});
+                            }
+                            if(boardState[cr][c]) break;
+                        }
+                    }
+                    break;
+                case '星':
+                    let maxStar = isBuffed ? 6 : 4;
+                    for(let d of [[0,-1],[0,1]]) {
+                        for(let step=1; step<=maxStar; step++) {
+                            let cc = c + d[1]*step;
+                            if(!isValidCoord(r, cc) || isCollapsedZone(r, cc)) break;
+                            for(let sr = r-1; sr <= r+1; sr++) {
+                                if(isValidCoord(sr, cc) && !isFriend(sr, cc)) moves.push({r: sr, c: cc});
+                            }
+                            if(boardState[r][cc]) break;
+                        }
+                    }
+                    break;
+                case '信': {
+                    let fDir = piece.side === 'w' ? -1 : 1;
+                    for(let step=1; step<=2; step++) {
+                        let nr = r + fDir*step;
+                        if(isValidCoord(nr, c) && !boardState[nr][c]) moves.push({r: nr, c: c});
+                        else break;
+                    }
+                    for(let dc of [c-1, c+1]) {
+                        let nr = r + fDir;
+                        if(isValidCoord(nr, dc) && isEnemy(nr, dc)) moves.push({r: nr, c: dc, isCaptureOnly: true});
+                    }
+                    break;
+                }
+                case '狂': {
+                    let fDir = piece.side === 'w' ? -1 : 1;
+                    for(let step=1; step<=2; step++) {
+                        let nr = r + fDir*step;
+                        if(isValidCoord(nr, c) && !boardState[nr][c]) moves.push({r: nr, c: c});
+                        else break;
+                    }
+                    let fr = r + fDir;
+                    if(isValidCoord(fr, c) && isEnemy(fr, c)) moves.push({r: fr, c: c});
+                    for(let dc of [c-1, c+1]) {
+                        if(isValidCoord(fr, dc) && isEnemy(fr, dc)) moves.push({r: fr, c: dc});
+                    }
+                    break;
+                }
+                case '凶': {
+                    let fDir = piece.side === 'w' ? -1 : 1;
+                    for(let step=1; step<=2; step++) {
+                        let nr = r + fDir*step;
+                        if(isValidCoord(nr, c)) {
+                            if(!boardState[nr][c]) moves.push({r: nr, c: c});
+                            else { if(isEnemy(nr, c)) moves.push({r: nr, c: c}); break; }
+                        }
+                    }
+                    let br = r - fDir;
+                    if(isValidCoord(br, c) && !isFriend(br, c)) moves.push({r: br, c: c});
+                    for(let dc of [c-1, c+1]) { if(isValidCoord(r, dc) && !isFriend(r, dc)) moves.push({r: r, c: dc}); }
+                    for(let d of dDiag) {
+                        let nr = r + d[0], nc = c + d[1];
+                        if(isValidCoord(nr, nc) && isEnemy(nr, nc)) moves.push({r: nr, c: nc, isCaptureOnly: true});
+                    }
+                    break;
+                }
+                case '終': {
+                    for(let d of dCross) {
+                        for(let step=1; step<=2; step++) {
+                            let nr = r + d[0]*step, nc = c + d[1]*step;
+                            if(!isValidCoord(nr, nc) || isCollapsedZone(nr, nc) || isFriend(nr, nc)) break;
+                            moves.push({r: nr, c: nc});
+                            if(isEnemy(nr, nc)) break;
+                        }
+                    }
+                    for(let d of dDiag) {
+                        let nr = r + d[0], nc = c + d[1];
+                        if(isValidCoord(nr, nc) && isEnemy(nr, nc)) moves.push({r: nr, c: nc, isCaptureOnly: true});
+                    }
+                    break;
+                }
+            }
+            return moves.filter(m => !isCollapsedZone(m.r, m.c));
+        }
+
+        function isValidCoord(r, c) { return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE; }
+        function isFriend(r, c) { return boardState[r][c] && boardState[r][c].side === currentTurn; }
+        function isEnemy(r, c) { return boardState[r][c] && boardState[r][c].side !== currentTurn; }
+
+        function showWinner(winnerSide, reason) {
+            let overlay = document.getElementById('end-overlay');
+            document.getElementById('win-title').textContent = winnerSide === 'w' ? "先手 (白) の勝利！" : "後手 (黒) の勝利！";
+            document.getElementById('win-reason').textContent = reason;
+            overlay.classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('end-overlay').classList.remove('active');
+            initGame();
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
